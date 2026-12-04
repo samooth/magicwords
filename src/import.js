@@ -15,7 +15,9 @@ const { langNames } = require('./languages')
 
 // Wrap a dictionary so bsv2 always has a defined word separator.
 function ensureWordlist(dictionary) {
-	const list = Array.from(dictionary || []).slice(0, 2048)
+	const list = Array.from(dictionary || [])
+		.filter((w) => typeof w === 'string' && w.trim() !== '')
+		.slice(0, 2048)
 	// preserve bsv2's word separator (e.g. U+3000 for Japanese); Array.from drops it
 	list.space = (dictionary && dictionary.space) || ' '
 	return list

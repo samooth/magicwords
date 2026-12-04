@@ -12,7 +12,10 @@ const { normBip39, normElectrum } = require('./normalize')
 // carry it, which silently breaks checksum validation for most languages.
 // Wrap every list so `space` is always defined.
 function makeWordlist(words, space = ' ') {
-	const list = Array.from(words).slice(0, 2048)
+	const list = Array.from(words)
+		.map((w) => (typeof w === 'string' ? w.trim() : ''))
+		.filter((w) => w.trim() !== '') // drop blank lines / empty entries
+		.slice(0, 2048)
 	list.space = space
 	return list
 }
