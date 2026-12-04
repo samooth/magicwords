@@ -16,7 +16,8 @@ const { langNames } = require('./languages')
 // Wrap a dictionary so bsv2 always has a defined word separator.
 function ensureWordlist(dictionary) {
 	const list = Array.from(dictionary || []).slice(0, 2048)
-	if (!list.space) list.space = ' '
+	// preserve bsv2's word separator (e.g. U+3000 for Japanese); Array.from drops it
+	list.space = (dictionary && dictionary.space) || ' '
 	return list
 }
 
@@ -69,7 +70,7 @@ const ELECTRUM_PREFIX = mn.PREFIXES.standard
 // Validate + derive seed from a BIP39 or Electrum mnemonic.
 //
 // input:  { words, passphrase='', lang='auto' }
-//   lang: 'auto' (detect) or a forced BIP39 language code from Bip39Dict.
+//   lang: 'auto' (detect) or a BIP39 language code from Bip39Dict to try first.
 // opts:   { skipCheck=false, debug=false }
 //   skipCheck: skip BIP39 checksum validation when deriving the seed.
 //
@@ -126,11 +127,10 @@ function importMnemonic(input = {}, opts = {}) {
 
 	const dictionary = (chosen || primary ? Bip39Dict[chosen || primary] : null) || null
 
-	// ---- BIP39: prefer a fully valid checksum over an accidental
-	//      Electrum seed-version match (they can collide). ----
-	if (chosen) return bip39Result(resp, words, passphrase, Bip39Dict[chosen], chosen, { skipCheck, debug })
+	// ---- explicit `lang` forcing a valid BIP39 dictionary wins ----
+	if (forced && chosen === forced) return bip39Result(resp, words, passphrase, Bip39Dict[chosen], chosen, { skipCheck, debug })
 
-	// ---- Electrum v2 ----
+	// ---- Electrum v2 (original ordering: checked first) ----
 	if (electrumValid) {
 		resp.format = 'electrum'
 		resp.lang = detElectrum
@@ -139,6 +139,9 @@ function importMnemonic(input = {}, opts = {}) {
 		if (debug) console.log('Electrum loaded...', resp)
 		return resp
 	}
+
+	// ---- BIP39 ----
+	if (chosen) return bip39Result(resp, words, passphrase, Bip39Dict[chosen], chosen, { skipCheck, debug })
 
 	// ---- BIP39 with skipCheck: derive anyway ----
 	if (skipCheck && primary) return bip39Result(resp, words, passphrase, Bip39Dict[primary], primary, { skipCheck, debug })

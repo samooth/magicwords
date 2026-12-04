@@ -29,7 +29,7 @@ test('official BIP39 vectors: format + seed (all shipped languages)', () => {
 	for (const [name, key] of Object.entries(KEY)) {
 		if (!key) continue
 		for (const [, mnemonic, seed] of vectors[name]) {
-			const r = mw.importMnemonic({ words: mnemonic, passphrase: PASSPHRASE })
+			const r = mw.importMnemonic({ words: mnemonic, passphrase: PASSPHRASE, lang: key })
 			assert.equal(r.format, 'BIP39', `${name}: format`)
 			assert.equal(r.seed.toString('hex'), seed, `${name}: seed`)
 			checked++

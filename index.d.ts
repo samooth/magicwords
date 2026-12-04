@@ -33,7 +33,7 @@ export interface InvalidWord {
 export interface ImportMnemonicInput {
 	words: string
 	passphrase?: string
-	/** 'auto' (default) or a forced BIP39 language code present in Bip39Dict. */
+	/** 'auto' (default) detects the BIP39 wordlist; a code in Bip39Dict forces it first (falls back to auto-detect). */
 	lang?: string
 }
 

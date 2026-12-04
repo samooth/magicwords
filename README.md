@@ -47,7 +47,7 @@ console.log(detectInvalid(words, Bip39Dict.es)) // []  (list of {word, valid:fal
 `input`:
 - `words` *(string, required)* — mnemonic. NFKD-normalized; extra whitespace, case, U+3000 (Japanese) tolerated.
 - `passphrase` *(string, default `''`)* — BIP39/Electrum passphrase.
-- `lang` *(string, default `'auto'`)* — `'auto'` detects the BIP39 wordlist; or force one (`'en'`, `'es'`, `'jp'`, `'fr'`, `'cz'`, `'it'`, `'kr'`, `'cns'`, `'cnt'`, `'pt'`, ...).
+- `lang` *(string, default `'auto'`)* — `'auto'` detects the BIP39 wordlist; or try one first (`'en'`, `'es'`, `'jp'`, `'fr'`, `'cz'`, `'it'`, `'kr'`, `'cns'`, `'cnt'`, `'pt'`, ...). Falls back to auto-detection; explicit `lang` prefers BIP39.
 
 `opts`:
 - `skipCheck` *(boolean, default `false`)* — derive a BIP39 seed without checksum validation.
@@ -66,8 +66,11 @@ Returns:
 }
 ```
 
-A mnemonic with a fully valid BIP39 checksum is imported as `BIP39`; otherwise a
-valid Electrum v2 seed-version is imported as `electrum`; otherwise `format: false`.
+Ordering (matches the original library): an explicit `lang` that yields a valid
+BIP39 checksum wins; otherwise a valid Electrum v2 seed-version is imported as
+`electrum`; otherwise a mnemonic with a fully valid BIP39 checksum is imported
+as `BIP39`; otherwise `format: false`. (A phrase can theoretically satisfy both
+Electrum seed-version and BIP39 checksum; pass `lang` to disambiguate.)
 
 ## `loadBip39({ words, passphrase?, dictionary? }, opts?)`
 
