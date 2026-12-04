@@ -77,3 +77,21 @@ export function detectBip39Lang(words: string): string
 export function detectElectrumLang(words: string): string
 /** Words not present in `dict`, or `false` for invalid arguments. */
 export function detectInvalid(words: string, dict: Wordlist): InvalidWord[] | false
+
+/** Electrum seed-version prefixes re-exported by `electrum`. */
+export interface GenerateElectrumMnemonicOptions {
+	/** Wordlist (default ElectrumDict.en). Any length, incl. 1626-word lists. */
+	wordlist?: Wordlist
+	/** Electrum seed-version prefix (default electrum.PREFIXES.standard '01'). */
+	prefix?: string
+	/** Number of words (default 12). */
+	wordCount?: number
+	/** Safety bound on seed-version retries (default 100000). */
+	maxTries?: number
+}
+/**
+ * Generate a clean, validated Electrum v2 mnemonic.
+ * Unlike `electrum.generateMnemonic`, works for any wordlist length (e.g. 1626-word Portuguese)
+ * and always emits `wordCount` real words, single-spaced. Round-trips through `importMnemonic`.
+ */
+export function generateElectrumMnemonic(opts?: GenerateElectrumMnemonicOptions): string

@@ -10,6 +10,7 @@ const { langNames } = require('./languages')
 const { Bip39Dict, ElectrumDict, allLangs } = require('./dictionaries')
 const { detectBip39Lang, detectElectrumLang, detectInvalid } = require('./detect')
 const { importMnemonic, loadBip39, isBip39Valid } = require('./import')
+const { generateElectrumMnemonic } = require('./generate')
 
 module.exports = {
 	// BSV primitives (re-exported, as in the original API)
@@ -32,4 +33,7 @@ module.exports = {
 	importMnemonic,
 	loadBip39,
 	isBip39Valid,
+
+	// generate
+	generateElectrumMnemonic,
 }
