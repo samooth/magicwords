@@ -1,33 +1,51 @@
 {
   "name": "magicwords",
-  "version": "0.0.3",
-  "description": "Import/Validate BIP39/Electrum Mnemonics",
+  "version": "0.1.0",
+  "description": "Validate, detect language/format, and derive seeds from BIP39/Electrum mnemonics",
   "author": "Tomás Díaz <tomas@bsv.direct>",
   "source": "src/index.js",
-  "main": "index.js",
+  "main": "dist/magicwords.cjs.js",
   "module": "dist/magicwords.module.js",
   "unpkg": "dist/magicwords.bundle.js",
   "library": "magicwords",
+  "types": "index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "clean": "rm -rf dist/**",
-    "build": "webpack"
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.js",
+    "clean": "rm -rf dist",
+    "build": "npm run clean && webpack",
+    "prepublishOnly": "npm run build"
   },
   "files": [
     "README.md",
-    "dist/**"
+    "index.d.ts",
+    "dist/**",
+    "vendor/**",
+    "LICENSE"
   ],
-  "keywords": [],
+  "keywords": [
+    "bip39",
+    "electrum",
+    "mnemonic",
+    "seed",
+    "bsv",
+    "bitcoin"
+  ],
   "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "@samooth/electrum-mnemonic": "file:samooth-electrum-mnemonic-2.0.1.tgz",
-    "bsv2": "^2.0.24"
+    "@samooth/electrum-mnemonic": "file:vendor/samooth-electrum-mnemonic-2.0.1.tgz",
+    "bsv2": "^2.1.2"
   },
   "devDependencies": {
-    "@webpack-cli/generators": "^3.0.7",
     "buffer": "^6.0.3",
     "crypto-browserify": "^3.12.0",
+    "process": "^0.11.10",
     "stream-browserify": "^3.0.0",
-    "util": "^0.12.5"
+    "util": "^0.12.5",
+    "webpack": "^5.99.7",
+    "webpack-cli": "^5.1.4"
   }
 }

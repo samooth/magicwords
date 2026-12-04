@@ -1,63 +1,59 @@
+'use strict'
+
 const path = require('path')
 const webpack = require('webpack')
+
 const pkg = require('./package.json')
 
+// Shared browser-ish fallbacks for Node built-ins used by bsv2 / @samooth.
+const webFallbacks = {
+	buffer: require.resolve('buffer/'),
+	crypto: require.resolve('crypto-browserify'),
+	stream: require.resolve('stream-browserify'),
+	util: require.resolve('util/'),
+	'process/browser': require.resolve('process/browser'),
+}
+
 module.exports = [
-  {
-    entry: './src/index.js',
-    target: 'web',
-    output: {
-      path: path.resolve(__dirname, 'dist'),
-      filename: 'magicwords.bundle.js',
-      library: {
-        name: 'magicwords',
-        type: 'umd2'
-      }
-    },
-    resolve: {
-      fallback:{
-	"buffer": require.resolve("buffer/"),
-       "crypto": require.resolve("crypto-browserify"),
-       "stream": require.resolve("stream-browserify"),
-	 "util": require.resolve("util/"),
-	'process/browser': require.resolve('process/browser')
-      },
-      alias: {
-        process: 'process/browser'
-      }
-    },
-    plugins: [
-      new webpack.ProvidePlugin({
-        process: 'process/browser',
-      })
-    ],
-  //  devtool: 'source-map',
-    mode: 'production'
-  },
-  {
-    entry: './src/index.js',
-    target: 'node',
-    output: {
-      path: path.resolve(__dirname, 'dist'),
-      filename: 'magicwords.module.js',
-      library: {
-        type: 'commonjs-module'
-      }
-    },
-//    devtool: 'source-map',
-    mode: 'production'
-  },
-  {
-    entry: './src/index.js',
-    target: 'node',
-    output: {
-      path: path.resolve(__dirname, 'dist'),
-      filename: 'magicwords.cjs.js',
-      library: {
-        type: 'commonjs2'
-      }
-    },
-//    devtool: 'source-map',
-    mode: 'production'
-  }
+	// 1. Browser UMD bundle
+	{
+		entry: './src/index.js',
+		target: 'web',
+		output: {
+			path: path.resolve(__dirname, 'dist'),
+			filename: 'magicwords.bundle.js',
+			library: { name: pkg.library || 'magicwords', type: 'umd2' },
+		},
+		resolve: {
+			fallback: webFallbacks,
+			alias: { process: 'process/browser' },
+		},
+		plugins: [
+			new webpack.ProvidePlugin({ process: 'process/browser' }),
+			new webpack.ProvidePlugin({ Buffer: ['buffer', 'Buffer'] }),
+		],
+		mode: 'production',
+	},
+	// 2. Node CommonJS (module.exports = magicwords.*; require())
+	{
+		entry: './src/index.js',
+		target: 'node',
+		output: {
+			path: path.resolve(__dirname, 'dist'),
+			filename: 'magicwords.cjs.js',
+			library: { type: 'commonjs2' },
+		},
+		mode: 'production',
+	},
+	// 3. Bundler entry ("module"). CommonJS output kept for max compatibility.
+	{
+		entry: './src/index.js',
+		target: 'node',
+		output: {
+			path: path.resolve(__dirname, 'dist'),
+			filename: 'magicwords.module.js',
+			library: { type: 'commonjs-module' },
+		},
+		mode: 'production',
+	},
 ]
