@@ -1,7 +1,7 @@
 'use strict'
 
 const { normBip39, normElectrum, splitWords } = require('./normalize')
-const { Bip39Dict, ElectrumDict, bip39Index, electrumIndex } = require('./wordlists')
+const { Bip39Dict, ElectrumDict, bip39Index, electrumIndex } = require('./dictionaries')
 
 const UNDETECTED = 'undetected'
 

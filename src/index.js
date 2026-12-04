@@ -7,7 +7,7 @@ const { Bip39, Bip32 } = require('bsv2')
 const mn = require('@samooth/electrum-mnemonic')
 
 const { langNames } = require('./languages')
-const { Bip39Dict, ElectrumDict, allLangs } = require('./wordlists')
+const { Bip39Dict, ElectrumDict, allLangs } = require('./dictionaries')
 const { detectBip39Lang, detectElectrumLang, detectInvalid } = require('./detect')
 const { importMnemonic, loadBip39, isBip39Valid } = require('./import')
 
