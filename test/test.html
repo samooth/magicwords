@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Test mnemonics</title>
+	<script type="text/javascript" src="https://bsv.direct/lib/buffer.js"></script>
+
+	<script type="text/javascript" src="https://bsv.direct/lib/mnemonics.bundle.js"></script>
+	<style type="text/css">
+		body{
+			text-align: center;
+			font-family: monospace;
+		}
+		textarea{
+			width:80vw;
+			 margin: auto;
+			min-height: 50px;
+			display: block;
+			margin-bottom:20px;
+			padding:10px 10px;
+			vertical-align: middle;
+			text-align: center;
+
+		}
+		label{
+			position: relative;
+		}
+		.seed, .rootXpub{
+			font-family: monospace;
+			font-size:10px;
+			word-break: break-all;
+		}
+		#result{
+			margin:10px 10px;
+		
+			padding:10px 10px;
+			border:thin dashed gray;
+
+		}
+	</style>
+</head>
+<body>
+
+		<textarea id="words"></textarea>
+	<button id="importa">importar</button>
+
+	<div id="result">
+		
+	</div>
+	<div id="invalid">
+		
+	</div>
+	<hr>
+	<div id="ejemplos">
+		<h1>Ejemplos Electrum</h1>
+		<label for="enelectrum">Inglés</label>
+		<textarea id="enelectrum"></textarea>
+		<label for="jpelectrum">Japones</label>
+		<textarea id="jpelectrum"></textarea>
+		<label for="eselectrum">Español</label>
+		<textarea id="eselectrum"></textarea>
+		<label for="cnelectrum">Chino</label>
+		<textarea id="cnelectrum"></textarea>
+<h1>Ejemplos Bip39</h1>
+		<label for="enbip39">Inglés</label>
+		<textarea id="enbip39"></textarea>
+		<label for="jpbip39">Japones</label>
+		<textarea id="jpbip39"></textarea>
+		<label for="esbip39">Español</label>
+		<textarea id="esbip39"></textarea>
+	
+	</div>
+
+<script type="text/javascript">
+	let importa = document.getElementById("importa")
+	let invalid = document.getElementById("invalid")
+
+	let enelectrum = document.getElementById("enelectrum")
+	let jpelectrum = document.getElementById("jpelectrum")
+	let eselectrum = document.getElementById("eselectrum")
+
+	let cnelectrum = document.getElementById("cnelectrum")
+
+	let enbip39 = document.getElementById("enbip39")
+	let jpbip39 = document.getElementById("jpbip39")
+	let esbip39 = document.getElementById("esbip39")
+	
+	let words = document.getElementById("words")
+
+	let { importMnemonic, electrum, Bip39, Bip32 } = mnemonics
+
+
+	const importaPalabras = ()=>{
+		invalid.innerHTML=""
+
+		result.innerHTML=""
+		let seed
+		try{
+		if (words.value.length){
+			seed = mnemonics.importMnemonic({words:words.value})
+			console.log(seed)
+				if (seed?.seed){
+					result.innerHTML= `Formato: ${seed.format}<br>Idioma: ${seed.lang}<br>Semilla:<br><span class='seed'> ${seed.seed.toString("hex")}</span><br><br>Master xpub:<br><span class='rootXpub'>${Bip32.fromSeed(seed.seed).toPublic()}</span>`
+				}else{
+					let invalidEl = "<br>Invalid Electrum: "+seed.invalidElectrum.filter(e=>!e.valid).map(e=>e.word).join("<br>")+"<br>"
+					let invalidB  = "<br>Invalid Bip39: "+seed.invalidBip39.filter(e=>!e.valid).map(e=>e.word).join("<br>")+"<br>"
+						invalid.innerHTML="<b>Invalid words:</b><br><br> "+invalidEl+invalidB
+
+				}
+			}
+		}catch(e){
+			console.log(e)
+			seed = mnemonics.importMnemonic({words:words.value})
+						console.log(seed)
+
+			invalid.innerHTML=JSON.stringify(seed.invalidElectrum)
+		}
+
+		
+	}
+
+	words.addEventListener("change",importaPalabras)
+	importa.addEventListener("click",importaPalabras)
+	enelectrum.value = electrum.generateMnemonic({ wordlist: electrum.words()["en"]})
+	eselectrum.value = electrum.generateMnemonic({ wordlist: electrum.words()["es"]})
+	jpelectrum.value = electrum.generateMnemonic({ wordlist: electrum.words()["jp"]})
+	cnelectrum.value = electrum.generateMnemonic({ wordlist: electrum.words()["cn"]})
+	let b39  = new Bip39()
+	b39.Wordlist = b39["es"]
+	esbip39.value = b39.fromRandom()
+	b39.Wordlist = b39["en"]
+	enbip39.value = b39.fromRandom()
+	b39.Wordlist = b39["jp"]
+	jpbip39.value = b39.fromRandom()
+</script>
+</body>
+</html>

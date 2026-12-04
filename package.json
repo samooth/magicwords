@@ -1,0 +1,33 @@
+{
+  "name": "magicwords",
+  "version": "0.0.3",
+  "description": "Import/Validate BIP39/Electrum Mnemonics",
+  "author": "Tomás Díaz <tomas@bsv.direct>",
+  "source": "src/index.js",
+  "main": "index.js",
+  "module": "dist/magicwords.module.js",
+  "unpkg": "dist/magicwords.bundle.js",
+  "library": "magicwords",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "clean": "rm -rf dist/**",
+    "build": "webpack"
+  },
+  "files": [
+    "README.md",
+    "dist/**"
+  ],
+  "keywords": [],
+  "license": "ISC",
+  "dependencies": {
+    "@samooth/electrum-mnemonic": "file:samooth-electrum-mnemonic-2.0.1.tgz",
+    "bsv2": "^2.0.24"
+  },
+  "devDependencies": {
+    "@webpack-cli/generators": "^3.0.7",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.0",
+    "stream-browserify": "^3.0.0",
+    "util": "^0.12.5"
+  }
+}
