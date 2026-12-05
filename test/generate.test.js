@@ -40,6 +40,18 @@ test('generateElectrumMnemonic: custom wordCount + prefix', () => {
 	const phrase = mw.generateElectrumMnemonic({ wordlist: mw.ElectrumDict.en, wordCount: 24, prefix: mn.PREFIXES.segwit })
 	assert.equal(phrase.split(' ').length, 24)
 	assert.ok(mn.validateMnemonic(phrase, mn.PREFIXES.segwit))
+	const r = mw.importMnemonic({ words: phrase })
+	assert.equal(r.format, 'electrum')
+	assert.equal(r.prefix, mn.PREFIXES.segwit)
+})
+
+test('generateElectrumMnemonic: rejects invalid options', () => {
+	assert.throws(() => mw.generateElectrumMnemonic({ wordCount: 0 }), /wordCount/)
+	assert.throws(() => mw.generateElectrumMnemonic({ wordCount: 1.5 }), /wordCount/)
+	assert.throws(() => mw.generateElectrumMnemonic({ prefix: 'zz' }), /hex/)
+	assert.throws(() => mw.generateElectrumMnemonic({ maxTries: 0 }), /maxTries/)
+	assert.throws(() => mw.generateElectrumMnemonic({ wordlist: [] }), /empty wordlist/)
+	assert.throws(() => mw.generateElectrumMnemonic({ wordlist: 'en' }), /array/)
 })
 
 test('generateElectrumMnemonic: defaults to English electrum list', () => {

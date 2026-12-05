@@ -8,6 +8,10 @@ const COMBINING_MARKS = /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\u
 // Zero-width / BOM characters that can sneak into pasted mnemonics.
 const ZERO_WIDTH = /[\u200b-\u200d\ufeff]/g
 
+// Chinese mnemonic words are single Han characters and are often pasted
+// without spaces. Japanese words contain kana, so this only affects Chinese.
+const HAN_ONLY = /^\p{Script=Han}+$/u
+
 // BIP39 normalization: NFKD + lowercase. Word matching and checksum use this.
 // Seed derivation itself is done by bsv2 (which applies NFKD again, harmlessly).
 function normBip39(word) {
@@ -27,12 +31,15 @@ function normElectrum(word) {
 // Unicode spaces (e.g. U+3000 Japanese, U+00A0) and zero-width characters.
 // NOTE: JS `\s` already covers Unicode spaces incl. U+3000 / U+00A0 / U+FEFF.
 function splitWords(text) {
-	return String(text || '')
+	const str = String(text || '')
 		.normalize('NFKD')
 		.replace(ZERO_WIDTH, '')
 		.trim()
-		.split(/\s+/u)
-		.filter((w) => w.length > 0)
+	if (!str) return []
+	// Unspaced Chinese: split into single Han characters (all Chinese
+	// BIP39/Electrum words are one character).
+	if (!/\s/u.test(str) && HAN_ONLY.test(str)) return Array.from(str)
+	return str.split(/\s+/u).filter((w) => w.length > 0)
 }
 
 module.exports = { normBip39, normElectrum, splitWords }

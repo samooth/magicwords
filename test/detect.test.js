@@ -28,6 +28,17 @@ test('detectInvalid handles extra whitespace and is case/NFKD tolerant', () => {
 	assert.deepEqual(mw.detectInvalid('ABANDON ability', mw.Bip39Dict.en), [])
 })
 
+test('detectInvalid accepts a custom normalization (Electrum accents)', () => {
+	const { normElectrum } = require('../src/normalize')
+	assert.ok(mw.detectInvalid('MAMA', mw.ElectrumDict.es)) // BIP39 normalization keeps the accent
+	assert.deepEqual(mw.detectInvalid('MAMA', mw.ElectrumDict.es, normElectrum), [])
+})
+
+test('detectBip39Lang handles unspaced Chinese', () => {
+	const words = '的 的 的 的 的 的 的 的 的 的 的 在'
+	assert.equal(mw.detectBip39Lang(words.replace(/\s+/g, '')), 'cns')
+})
+
 test('detectInvalid returns false for missing args', () => {
 	assert.equal(mw.detectInvalid('abandon'), false)
 	assert.equal(mw.detectInvalid('', mw.Bip39Dict.en), false)
@@ -64,6 +75,7 @@ test('public API surface', () => {
 		'detectBip39Lang',
 		'detectInvalid',
 		'isBip39Valid',
+		'generateElectrumMnemonic',
 		'Bip39Dict',
 		'ElectrumDict',
 		'allLangs',

@@ -42,13 +42,14 @@ function detectElectrumLang(words) {
 // List words in `words` that are not in `dict`.
 // Returns [{ word, valid }] for invalid words only; [] if everything matches.
 // `dict` must be an array wordlist; pass `Bip39Dict.x` / `ElectrumDict.x`.
-// Matching is NFKD + case-insensitive. `false` if args are missing/invalid.
-function detectInvalid(words, dict) {
+// `norm` defaults to BIP39 normalization; pass `normElectrum` for Electrum lists.
+// `false` if args are missing/invalid.
+function detectInvalid(words, dict, norm = normBip39) {
 	if (!words || typeof words !== 'string') return false
 	if (!Array.isArray(dict)) return false
-	const set = new Set(dict.map(normBip39))
+	const set = new Set(dict.map(norm))
 	return splitWords(words)
-		.map((word) => ({ word, valid: set.has(normBip39(word)) }))
+		.map((word) => ({ word, valid: set.has(norm(word)) }))
 		.filter(({ valid }) => !valid)
 }
 

@@ -108,6 +108,55 @@ test('Japanese ideographic-space (U+3000) separators', () => {
 	assert.equal(a.seed.toString('hex'), b.seed.toString('hex'))
 })
 
+test('unspaced Chinese mnemonics import', () => {
+	for (const [name, key] of [
+		['chinese_simplified', 'cns'],
+		['chinese_traditional', 'cnt'],
+	]) {
+		const real = vectors[name][0][1]
+		const noSpace = real.replace(/\s+/g, '')
+		const a = mw.importMnemonic({ words: real, passphrase: PASSPHRASE, lang: key })
+		const b = mw.importMnemonic({ words: noSpace, passphrase: PASSPHRASE, lang: key })
+		assert.equal(b.format, 'BIP39', `${name}: unspaced format`)
+		assert.equal(b.lang, key, `${name}: unspaced lang`)
+		assert.equal(a.seed.toString('hex'), b.seed.toString('hex'), `${name}: unspaced seed`)
+	}
+})
+
+test('non-string passphrase is coerced, never throws', () => {
+	const words = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+	assert.doesNotThrow(() => mw.importMnemonic({ words, passphrase: 123 }))
+	const r = mw.importMnemonic({ words, passphrase: 123 })
+	assert.equal(r.format, 'BIP39')
+	assert.equal(r.seed.toString('hex'), mw.importMnemonic({ words, passphrase: '123' }).seed.toString('hex'))
+	assert.doesNotThrow(() => mw.loadBip39({ words, passphrase: 123 }))
+})
+
+test('isBip39Valid defaults to English', () => {
+	const words = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+	assert.equal(mw.isBip39Valid(words), true)
+	assert.equal(mw.isBip39Valid('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon'), false)
+})
+
+test('BIP39 word count is enforced', () => {
+	// bsv2's check() accepts these non-standard lengths; BIP39 does not.
+	for (const n of [3, 6, 9, 27]) {
+		const words = new Array(n).fill('abandon').join(' ')
+		assert.equal(mw.isBip39Valid(words), false, `${n} words: isBip39Valid`)
+		assert.equal(mw.importMnemonic({ words }).format, false, `${n} words: import`)
+		assert.equal(mw.importMnemonic({ words }, { skipCheck: true }).format, false, `${n} words: skipCheck`)
+	}
+	assert.throws(() => mw.loadBip39({ words: 'abandon abandon abandon' }), /word count/)
+
+	// all spec lengths are accepted
+	for (const bits of [128, 160, 192, 224, 256]) {
+		const words = new mw.Bip39().fromRandom(bits).toString()
+		assert.equal(words.split(' ').length, (bits / 32) * 3, `${bits} bits: word count`)
+		assert.equal(mw.isBip39Valid(words), true, `${bits} bits: valid`)
+		assert.equal(mw.importMnemonic({ words }).format, 'BIP39', `${bits} bits: import`)
+	}
+})
+
 test('invalid checksum is rejected', () => {
 	const words = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon' // bad checksum
 	const r = mw.importMnemonic({ words })
@@ -136,6 +185,15 @@ test('skipCheck derives a seed despite a bad checksum', () => {
 		mw.importMnemonic({ words: good }, { skipCheck: true }).seed.toString('hex'),
 		mw.importMnemonic({ words: good }).seed.toString('hex'),
 	)
+})
+
+test('explicit lang wins with skipCheck', () => {
+	// an Electrum phrase: without skipCheck/lang it imports as Electrum
+	const phrase = mw.generateElectrumMnemonic()
+	const r = mw.importMnemonic({ words: phrase, lang: 'en' }, { skipCheck: true })
+	assert.equal(r.format, 'BIP39')
+	assert.equal(r.lang, 'en')
+	assert.equal(r.seed.length, 64)
 })
 
 test('forced language selects a specific dictionary', () => {

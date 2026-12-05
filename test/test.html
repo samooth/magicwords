@@ -73,13 +73,13 @@
 		$('words').addEventListener('change', importaPalabras)
 		$('importa').addEventListener('click', importaPalabras)
 
-		// fill examples
-		var e = mw.electrum
-		var en = mw.ElectrumDict.en, es = mw.ElectrumDict.es, jp = mw.ElectrumDict.jp || mw.ElectrumDict.es, cn = mw.ElectrumDict.cn || mw.ElectrumDict.cns
-		$('enelectrum').value = e.generateMnemonic({ wordlist: mw.ElectrumDict.en })
-		$('eselectrum').value = e.generateMnemonic({ wordlist: mw.ElectrumDict.es })
-		$('jpelectrum').value = e.generateMnemonic({ wordlist: jp })
-		$('cnelectrum').value = e.generateMnemonic({ wordlist: cn })
+		// fill examples (clean generation; upstream e.generateMnemonic drops words
+		// on non-power-of-two lists such as Spanish/Portuguese)
+		var jp = mw.ElectrumDict.jp, cn = mw.ElectrumDict.cn
+		$('enelectrum').value = mw.generateElectrumMnemonic({ wordlist: mw.ElectrumDict.en })
+		$('eselectrum').value = mw.generateElectrumMnemonic({ wordlist: mw.ElectrumDict.es })
+		$('jpelectrum').value = mw.generateElectrumMnemonic({ wordlist: jp })
+		$('cnelectrum').value = mw.generateElectrumMnemonic({ wordlist: cn })
 
 		var Bip39 = mw.Bip39
 		function bip39(wordlist) { var b = new Bip39(); b.Wordlist = wordlist; return b.fromRandom().toString() }

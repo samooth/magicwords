@@ -4,14 +4,22 @@ const crypto = require('crypto')
 const { Bip39 } = require('bsv2')
 const mn = require('@samooth/electrum-mnemonic')
 
-const { splitWords, normBip39 } = require('./normalize')
-const { Bip39Dict, ElectrumDict } = require('./dictionaries')
+const { splitWords, normBip39, normElectrum } = require('./normalize')
+const { Bip39Dict, ElectrumDict, electrumIndex } = require('./dictionaries')
 const { detectBip39Lang, detectElectrumLang, detectInvalid, canonicalize, UNDETECTED } = require('./detect')
 const { langNames } = require('./languages')
 
 // ---------------------------------------------------------------------------
 // BIP39
 // ---------------------------------------------------------------------------
+
+// BIP39 only defines mnemonics of 12, 15, 18, 21 or 24 words. bsv2's
+// `check()` accepts any length (e.g. 3 words), so enforce the spec here.
+const BIP39_WORD_COUNTS = new Set([12, 15, 18, 21, 24])
+
+function hasBip39WordCount(words) {
+	return BIP39_WORD_COUNTS.has(splitWords(words).length)
+}
 
 // Wrap a dictionary so bsv2 always has a defined word separator.
 function ensureWordlist(dictionary) {
@@ -23,18 +31,23 @@ function ensureWordlist(dictionary) {
 	return list
 }
 
+function asString(value) {
+	return value == null ? '' : String(value)
+}
+
 // BIP39 seed = PBKDF2-HMAC-SHA512(NFKD(mnemonic), "mnemonic"+NFKD(passphrase),
 // 2048, 64). `canonicalMnemonic` should already be canonicalized against the
 // wordlist. Used directly for `skipCheck`; otherwise bsv2 derives + validates.
 function bip39Seed(canonicalMnemonic, passphrase = '') {
 	const mnemonic = canonicalMnemonic.normalize('NFKD')
-	const salt = ('mnemonic' + String(passphrase || '')).normalize('NFKD')
+	const salt = ('mnemonic' + asString(passphrase)).normalize('NFKD')
 	return crypto.pbkdf2Sync(mnemonic, salt, 2048, 64, 'sha512')
 }
 
 // Is this a well-formed BIP39 mnemonic (word count + checksum) for `dictionary`?
-function isBip39Valid(words, dictionary) {
+function isBip39Valid(words, dictionary = Bip39Dict.en) {
 	try {
+		if (!hasBip39WordCount(words)) return false
 		const list = ensureWordlist(dictionary)
 		const canonical = canonicalize(words, list, normBip39)
 		const b39 = new Bip39()
@@ -49,36 +62,88 @@ function isBip39Valid(words, dictionary) {
 // Derive a BIP39 seed. Returns a 64-byte Buffer.
 // `dictionary` defaults to English. Canonicalizes words against the list.
 // opts.skipCheck skips checksum validation (words are still canonicalized).
-function loadBip39({ words, passphrase = '', dictionary } = {}, opts = {}) {
+function loadBip39(input = {}, opts = {}) {
+	const { words, passphrase = '', dictionary } = input || {}
+	const { skipCheck = false } = opts || {}
 	const list = ensureWordlist(dictionary || Bip39Dict.en)
 	const canonical = canonicalize(words, list, normBip39)
+	const pass = asString(passphrase)
 
-	if (opts.skipCheck) {
-		return bip39Seed(canonical, passphrase)
+	if (skipCheck) {
+		return bip39Seed(canonical, pass)
 	}
+
+	if (!hasBip39WordCount(words)) throw new Error('invalid BIP39 word count')
 
 	const b39 = new Bip39()
 	b39.Wordlist = list
 	b39.mnemonic = canonical
-	return Buffer.from(b39.toSeed(passphrase))
+	return Buffer.from(b39.toSeed(pass))
+}
+
+// ---------------------------------------------------------------------------
+// Electrum
+// ---------------------------------------------------------------------------
+
+// Known Electrum seed versions, standard first (backwards compatible).
+const ELECTRUM_PREFIXES = [
+	mn.PREFIXES.standard,
+	mn.PREFIXES.segwit,
+	mn.PREFIXES['2fa'],
+	mn.PREFIXES['2fa-segwit'],
+].filter(Boolean)
+
+function safeElectrumValid(words, prefix) {
+	try {
+		return mn.validateMnemonic(words, prefix)
+	} catch {
+		return false
+	}
+}
+
+// Return the matching Electrum seed-version prefix, or null.
+function findElectrumPrefix(words, preferred) {
+	const prefixes = preferred ? [preferred] : ELECTRUM_PREFIXES
+	for (const prefix of prefixes) {
+		if (safeElectrumValid(words, prefix)) return prefix
+	}
+	return null
+}
+
+// Find a shipped Electrum wordlist that contains every word.
+// `mn.validateMnemonic` only checks the seed-version HMAC, so without this a
+// random phrase has a ~1/256 chance of being accepted as Electrum.
+function findElectrumLang(words) {
+	const tokens = splitWords(words)
+	if (!tokens.length) return null
+
+	const detected = detectElectrumLang(tokens.join(' '))
+	const order = detected !== UNDETECTED ? [detected, ...Object.keys(ElectrumDict)] : Object.keys(ElectrumDict)
+	const seen = new Set()
+	for (const lang of order) {
+		if (seen.has(lang)) continue
+		seen.add(lang)
+		const index = electrumIndex[lang]
+		if (index && tokens.every((token) => index.has(normElectrum(token)))) return lang
+	}
+	return null
 }
 
 // ---------------------------------------------------------------------------
 // importMnemonic
 // ---------------------------------------------------------------------------
 
-const ELECTRUM_PREFIX = mn.PREFIXES.standard
-
 // Validate + derive seed from a BIP39 or Electrum mnemonic.
 //
 // input:  { words, passphrase='', lang='auto' }
 //   lang: 'auto' (detect) or a BIP39 language code from Bip39Dict to try first.
-// opts:   { skipCheck=false, debug=false }
+// opts:   { skipCheck=false, debug=false, prefix }
 //   skipCheck: skip BIP39 checksum validation when deriving the seed.
+//   prefix:    only accept this Electrum seed-version prefix (default: try all).
 //
 // returns: {
 //   format: 'BIP39' | 'electrum' | false,
-//   lang, langName,
+//   lang, langName, prefix?,
 //   seed?: Buffer,
 //   invalidBip39?: [{word,valid}],
 //   invalidElectrum?: [{word,valid}],
@@ -86,7 +151,8 @@ const ELECTRUM_PREFIX = mn.PREFIXES.standard
 // }
 function importMnemonic(input = {}, opts = {}) {
 	const { words, passphrase = '', lang = 'auto' } = input || {}
-	const { skipCheck = false, debug = false } = opts || {}
+	const { skipCheck = false, debug = false, prefix: wantedPrefix } = opts || {}
+	const pass = asString(passphrase)
 
 	const resp = { format: false }
 
@@ -95,73 +161,74 @@ function importMnemonic(input = {}, opts = {}) {
 		return resp
 	}
 
-	// normalized copy used for detection; original kept for seed derivation
+	// normalized copy used for detection and Electrum derivation
 	const tokens = splitWords(words)
 	const normalized = tokens.join(' ')
+	const bip39LengthOk = BIP39_WORD_COUNTS.has(tokens.length)
 
-	// language candidates: explicit `lang` first, then auto-detected.
 	const autoDetected = detectBip39Lang(normalized)
 	const forced = lang !== 'auto' && lang !== UNDETECTED && Bip39Dict[lang] ? lang : null
 	const primary = forced || (autoDetected !== UNDETECTED ? autoDetected : null)
-	const candidates = [primary]
-	if (forced && autoDetected !== UNDETECTED && autoDetected !== forced) candidates.push(autoDetected)
-
 	const detElectrum = detectElectrumLang(normalized)
 
+	// Electrum seed version + full wordlist membership (both required)
+	const electrumPrefix = findElectrumPrefix(normalized, wantedPrefix)
+	const electrumLang = electrumPrefix ? findElectrumLang(normalized) : null
+	const electrumValid = !!(electrumPrefix && electrumLang)
+
 	if (debug) {
-		console.log('electrum:', detElectrum)
-		console.log('bip39 candidates:', candidates.filter(Boolean).join(',') || 'none')
+		console.log('electrum:', detElectrum, 'prefix:', electrumPrefix, 'lang:', electrumLang)
+		console.log('bip39 candidates:', [primary, ...Object.keys(Bip39Dict)].filter(Boolean).join(',') || 'none')
 	}
 
-	// gather validity signals once
-	const electrumValid = safeElectrumValid(words)
+	// ---- explicit `lang` wins for BIP39 (trusted as-is with skipCheck) ----
+	if (forced && bip39LengthOk) {
+		if (skipCheck || isBip39Valid(words, Bip39Dict[forced])) {
+			return bip39Result(resp, words, pass, Bip39Dict[forced], forced, { skipCheck, debug })
+		}
+	}
 
-	// pick first candidate whose checksum validates
+	// ---- Electrum v2 (original ordering: before auto-detected BIP39) ----
+	if (electrumValid) {
+		resp.format = 'electrum'
+		resp.lang = electrumLang
+		resp.langName = langNames[electrumLang] || langNames.undetected
+		resp.prefix = electrumPrefix
+		resp.seed = mn.mnemonicToSeedSync(normalized, { passphrase: pass, prefix: electrumPrefix, skipCheck: true })
+		if (debug) console.log('Electrum loaded...', resp)
+		return resp
+	}
+
+	// ---- BIP39: try the detected language first, then every shipped list ----
+	const candidateLangs = autoDetected !== UNDETECTED ? [autoDetected] : []
+	for (const code of Object.keys(Bip39Dict)) {
+		if (!candidateLangs.includes(code)) candidateLangs.push(code)
+	}
+
 	let chosen = null
 	if (!skipCheck) {
-		for (const cand of candidates) {
-			if (cand && isBip39Valid(words, Bip39Dict[cand])) {
+		for (const cand of candidateLangs) {
+			if (isBip39Valid(words, Bip39Dict[cand])) {
 				chosen = cand
 				break
 			}
 		}
 	}
 
-	const dictionary = (chosen || primary ? Bip39Dict[chosen || primary] : null) || null
+	if (chosen) return bip39Result(resp, words, pass, Bip39Dict[chosen], chosen, { skipCheck, debug })
 
-	// ---- explicit `lang` forcing a valid BIP39 dictionary wins ----
-	if (forced && chosen === forced) return bip39Result(resp, words, passphrase, Bip39Dict[chosen], chosen, { skipCheck, debug })
-
-	// ---- Electrum v2 (original ordering: checked first) ----
-	if (electrumValid) {
-		resp.format = 'electrum'
-		resp.lang = detElectrum
-		resp.langName = langNames[detElectrum] || langNames.undetected
-		resp.seed = mn.mnemonicToSeedSync(words, { passphrase, prefix: ELECTRUM_PREFIX, skipCheck: true })
-		if (debug) console.log('Electrum loaded...', resp)
-		return resp
+	// ---- BIP39 with skipCheck: derive anyway (standard lengths only) ----
+	if (skipCheck && primary && bip39LengthOk) {
+		return bip39Result(resp, words, pass, Bip39Dict[primary], primary, { skipCheck, debug })
 	}
-
-	// ---- BIP39 ----
-	if (chosen) return bip39Result(resp, words, passphrase, Bip39Dict[chosen], chosen, { skipCheck, debug })
-
-	// ---- BIP39 with skipCheck: derive anyway ----
-	if (skipCheck && primary) return bip39Result(resp, words, passphrase, Bip39Dict[primary], primary, { skipCheck, debug })
 
 	// ---- failure ----
 	resp.format = false
-	resp.invalidBip39 = dictionary ? detectInvalid(words, dictionary) : false
-	resp.invalidElectrum = detectInvalid(words, ElectrumDict[detElectrum]) || false
+	const dict = chosen || primary ? Bip39Dict[chosen || primary] : null
+	resp.invalidBip39 = dict ? detectInvalid(normalized, dict) : false
+	const eLang = electrumLang || (detElectrum !== UNDETECTED ? detElectrum : null)
+	resp.invalidElectrum = eLang && ElectrumDict[eLang] ? detectInvalid(normalized, ElectrumDict[eLang], normElectrum) : false
 	return resp
-}
-
-
-function safeElectrumValid(words) {
-	try {
-		return mn.validateMnemonic(words, ELECTRUM_PREFIX)
-	} catch {
-		return false
-	}
 }
 
 function bip39Result(resp, words, passphrase, dictionary, lang, { skipCheck, debug }) {

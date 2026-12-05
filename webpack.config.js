@@ -23,6 +23,7 @@ module.exports = [
 			path: path.resolve(__dirname, 'dist'),
 			filename: 'magicwords.bundle.js',
 			library: { name: pkg.library || 'magicwords', type: 'umd2' },
+			globalObject: 'globalThis',
 		},
 		resolve: {
 			fallback: webFallbacks,
@@ -45,15 +46,26 @@ module.exports = [
 		},
 		mode: 'production',
 	},
-	// 3. Bundler entry ("module"). CommonJS output kept for max compatibility.
+	// 3. ESM for `import` / modern bundlers
 	{
-		entry: './src/index.js',
-		target: 'node',
+		entry: './src/esm.js',
+		target: 'web',
+		experiments: { outputModule: true },
 		output: {
 			path: path.resolve(__dirname, 'dist'),
-			filename: 'magicwords.module.js',
-			library: { type: 'commonjs-module' },
+			filename: 'magicwords.module.mjs',
+			module: true,
+			library: { type: 'module' },
+			globalObject: 'globalThis',
 		},
+		resolve: {
+			fallback: webFallbacks,
+			alias: { process: 'process/browser' },
+		},
+		plugins: [
+			new webpack.ProvidePlugin({ process: 'process/browser' }),
+			new webpack.ProvidePlugin({ Buffer: ['buffer', 'Buffer'] }),
+		],
 		mode: 'production',
 	},
 ]
