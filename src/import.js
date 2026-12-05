@@ -61,7 +61,8 @@ function isBip39Valid(words, dictionary = Bip39Dict.en) {
 
 // Derive a BIP39 seed. Returns a 64-byte Buffer.
 // `dictionary` defaults to English. Canonicalizes words against the list.
-// opts.skipCheck skips checksum validation (words are still canonicalized).
+// opts.skipCheck skips checksum validation AND word-count enforcement
+// (words are still canonicalized).
 function loadBip39(input = {}, opts = {}) {
 	const { words, passphrase = '', dictionary } = input || {}
 	const { skipCheck = false } = opts || {}
@@ -139,6 +140,7 @@ function findElectrumLang(words) {
 //   lang: 'auto' (detect) or a BIP39 language code from Bip39Dict to try first.
 // opts:   { skipCheck=false, debug=false, prefix }
 //   skipCheck: skip BIP39 checksum validation when deriving the seed.
+//   (standard BIP39 word counts 12/15/18/21/24 are still enforced)
 //   prefix:    only accept this Electrum seed-version prefix (default: try all).
 //
 // returns: {

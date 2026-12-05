@@ -73,7 +73,7 @@ export interface ImportMnemonicInput {
 }
 
 export interface ImportMnemonicOptions {
-	/** Skip BIP39 checksum validation when deriving the seed. Default false. */
+	/** Skip BIP39 checksum validation when deriving the seed. Standard BIP39 word counts are still enforced. Default false. */
 	skipCheck?: boolean
 	/** Log detection/validation diagnostics. Default false. */
 	debug?: boolean
@@ -102,6 +102,7 @@ export interface LoadBip39Input {
 	dictionary?: Wordlist
 }
 export interface LoadBip39Options {
+	/** Skip checksum validation and word-count enforcement. */
 	skipCheck?: boolean
 }
 /** Derive a BIP39 seed (64-byte Buffer). */
