@@ -136,17 +136,36 @@ test('generateBrc157Mnemonic returns a valid 24-word wallet', () => {
 	assert.equal(root.publicKey.length, 33)
 })
 
-test('BRC-208 self-child is explicitly unsupported in this release', () => {
-	assert.throws(
-		() => mw.deriveBrc208AccountKey({ rootPrivateKey: Buffer.alloc(32, 1), derivation: 'self-child', index: 1 }),
-		/BRC-42/,
-	)
+test('BRC-208 self-child account vectors', () => {
+	const root = Buffer.from('1ad0895dd317163f0e83499c30bc593dbcc54cad96a5f57b065ce9f700513250', 'hex')
+
+	const a0 = mw.deriveBrc208AccountKey({ rootPrivateKey: root, derivation: 'self-child', index: 0 })
+	assert.equal(a0.privateKey.toString('hex'), root.toString('hex'))
+	assert.equal(a0.publicKey.toString('hex'), '021c2361fa1c39e21422b1374c2a08106f99b5425ada71f46f55b8e8e9d4a932db')
+
+	const a1 = mw.deriveBrc208AccountKey({ rootPrivateKey: root, derivation: 'self-child', index: 1 })
+	assert.equal(a1.privateKey.toString('hex'), 'ba883e48fc890f89b6fee2c7f7f2ff727468c8bc525f364511ecbd5d90d619e5')
+	assert.equal(a1.publicKey.toString('hex'), '0269b9208f87d9aefe02f7a49a5d6bd10621165d3c768755a8e2da7989fe0404fc')
+	assert.equal(a1.invoiceNumber, '2-account-account-1')
+
+	const a2 = mw.deriveBrc208AccountKey({ rootPrivateKey: root, derivation: 'self-child', index: 2 })
+	assert.equal(a2.privateKey.toString('hex'), '3b4cd297156d6973c51cef7913da558d675936c2d5b5483072712dd7a3f7d55d')
+	assert.equal(a2.publicKey.toString('hex'), '0329e91b2bf9109a829e8e8217df43e6e793fa32ab45a13cf6387e85ba05e4ae4d')
+	assert.equal(a2.invoiceNumber, '2-account-account-2')
+})
+
+test('BRC-208 self-child requires a root private key and derives by default', () => {
+	assert.throws(() => mw.deriveBrc208AccountKey({ derivation: 'self-child' }), /rootPrivateKey/)
+	const root = Buffer.alloc(32, 1)
+	const a = mw.deriveBrc208AccountKey({ rootPrivateKey: root, index: 1 })
+	assert.equal(a.derivation, 'self-child')
+	assert.equal(a.standard, 'brc208')
 })
 
 test('BRC functions validate options', () => {
 	assert.throws(() => mw.deriveBrc157ProfileKey(WORDS_24, -1), /index/)
 	assert.throws(() => mw.deriveBrc157ProfileKey(WORDS_24, 1.5), /index/)
-	assert.throws(() => mw.deriveBrc208AccountKey({ words: WORDS_24, derivation: 'nope' }), /BRC-42/)
+	assert.throws(() => mw.deriveBrc208AccountKey({ words: WORDS_24, derivation: 'nope' }), /derivation/)
 })
 
 // Keep the official vector fixture loaded so the vector file cannot silently

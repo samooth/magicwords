@@ -172,19 +172,21 @@ export interface DerivedKey {
 	privateKey: Seed
 	/** 33-byte compressed public key. */
 	publicKey: Seed
-	/** BIP32 path (`m/0'/n'`) or null for BRC-75. */
+	/** BIP32 path (`m/0'/n'`) or null for BRC-75 / BRC-208 self-child. */
 	path: string | null
 	standard: 'brc157' | 'brc75' | 'brc208'
-	/** Exact BIP39 entropy bytes. */
-	entropy: Seed
-	entropyLength: 16 | 20 | 24 | 28 | 32
-	wordCount: number
-	lang: string
+	/** Exact BIP39 entropy bytes. BRC-157/75 only. */
+	entropy?: Seed
+	entropyLength?: 16 | 20 | 24 | 28 | 32
+	wordCount?: number
+	lang?: string
 	langName?: string
 	/** BRC-157 only: entropy left-padded to 32 bytes and validated as a secp256k1 scalar. */
 	entropyKey?: Seed
 	/** BRC-208 only. */
-	derivation?: 'profile'
+	derivation?: 'profile' | 'self-child'
+	/** BRC-208 self-child only: BRC-43 invoice number used. */
+	invoiceNumber?: string | null
 }
 
 /** Decode BIP39 to exact entropy bytes. Checks wordlist, word count and checksum. */
@@ -210,14 +212,17 @@ export function deriveBrc75MasterKey(words: string, opts?: Brc157DeriveOptions):
 
 export interface Brc208AccountInput {
 	words?: string
-	/** Only 'profile' is implemented in this release. */
+	/** Required for `self-child`. */
+	rootPrivateKey?: Uint8Array
 	derivation?: 'profile' | 'self-child'
 	/** Account index (default 0). Account 0 is the root key. */
 	index?: number
 }
 /**
- * BRC-208 account root. Supports the `profile` derivation (BRC-157 vaults):
- * account n is m/0'/n'. `self-child` requires BRC-42 and is not implemented yet.
+ * BRC-208 account root.
+ * - `profile`: BRC-157 vaults; account n is m/0'/n'.
+ * - `self-child`: BRC-75/root-key vaults; account 0 is the root key; n >= 1
+ *   is the BRC-42 child under invoice `2-account-account-n`, counterparty self.
  */
 export function deriveBrc208AccountKey(input: Brc208AccountInput, opts?: Brc157DeriveOptions): DerivedKey
 
@@ -231,6 +236,76 @@ export interface Brc157MnemonicResult {
 }
 /** Generate a fresh 24-word BRC-157 mnemonic (32-byte valid secp256k1 entropy). */
 export function generateBrc157Mnemonic(opts?: EncodeEntropyOptions): Brc157MnemonicResult
+
+export interface Brc42PublicKeyInput {
+	/** Sender's private key. */
+	senderPrivateKey: Uint8Array
+	/** Recipient's public key (33-byte compressed or 65-byte uncompressed). */
+	recipientPublicKey: Uint8Array
+	/** UTF-8 invoice number, e.g. a BRC-43 invoice. */
+	invoiceNumber: string
+}
+export interface Brc42PrivateKeyInput {
+	/** Sender's public key. */
+	senderPublicKey: Uint8Array
+	/** Recipient's private key. */
+	recipientPrivateKey: Uint8Array
+	invoiceNumber: string
+}
+/** BRC-42 sender-side public-key derivation → 33-byte compressed child public key. */
+export function deriveBrc42PublicKey(input: Brc42PublicKeyInput): Seed
+/** BRC-42 recipient-side private-key derivation → 32-byte child private key. */
+export function deriveBrc42PrivateKey(input: Brc42PrivateKeyInput): Seed
+/** Build a BRC-43 invoice number `<level>-<protocol>-<keyID>`. */
+export function brc43Invoice(securityLevel: 0 | 1 | 2, protocolID: string, keyID: string): string
+
+export type Brc140Share = string
+/** Split a 32-byte secp256k1 key into `totalShares` BRC-140 strings; any `threshold` recover it. */
+export function toBrc140Shares(privateKey: Uint8Array, threshold: number, totalShares: number): Brc140Share[]
+export interface Brc140RecoveredKey {
+	privateKey: Seed
+	threshold: number
+	integrity: string
+}
+/** Reconstruct a 32-byte secp256k1 key from a BRC-140 quorum. Verifies integrity. */
+export function fromBrc140Shares(shares: Brc140Share[]): Brc140RecoveredKey
+
+export interface Brc157BackupOptions extends EntropyOptions {
+	/** Threshold (default 2). */
+	threshold?: number
+	/** Total shares (default 3). */
+	totalShares?: number
+}
+export interface Brc157BackupResult {
+	shares: Brc140Share[]
+	/** Exact entropy length (16/20/24/28/32); record it for exact restoration. */
+	entropyLength: 16 | 20 | 24 | 28 | 32
+	wordCount: 12 | 15 | 18 | 21 | 24
+	lang: string
+}
+/** BRC-157 + BRC-140: split the BRC-157 entropy key into backup shares. */
+export function deriveBrc157BackupShares(words: string, opts?: Brc157BackupOptions): Brc157BackupResult
+
+export interface Brc157RecoverSharesOptions {
+	/** BIP39 output language (default English). */
+	lang?: string
+	/** Recorded entropy length; use `entropyLength` from `deriveBrc157BackupShares`. */
+	entropyLength?: 16 | 20 | 24 | 28 | 32
+	/** Recorded BIP39 word count; used if `entropyLength` is omitted. */
+	wordCount?: 12 | 15 | 18 | 21 | 24
+}
+export interface Brc157RecoveredMnemonic {
+	words: string
+	entropy: Seed
+	entropyLength: 16 | 20 | 24 | 28 | 32
+	wordCount: 12 | 15 | 18 | 21 | 24
+	lang: string
+}
+/** Restore a BRC-157 mnemonic from a BRC-140 quorum. */
+export function recoverBrc157MnemonicFromShares(
+	shares: Brc140Share[],
+	opts?: Brc157RecoverSharesOptions,
+): Brc157RecoveredMnemonic
 
 declare const magicwords: {
 	Bip39: typeof Bip39
@@ -255,5 +330,12 @@ declare const magicwords: {
 	deriveBrc75MasterKey: typeof deriveBrc75MasterKey
 	deriveBrc208AccountKey: typeof deriveBrc208AccountKey
 	generateBrc157Mnemonic: typeof generateBrc157Mnemonic
+	deriveBrc42PublicKey: typeof deriveBrc42PublicKey
+	deriveBrc42PrivateKey: typeof deriveBrc42PrivateKey
+	brc43Invoice: typeof brc43Invoice
+	toBrc140Shares: typeof toBrc140Shares
+	fromBrc140Shares: typeof fromBrc140Shares
+	deriveBrc157BackupShares: typeof deriveBrc157BackupShares
+	recoverBrc157MnemonicFromShares: typeof recoverBrc157MnemonicFromShares
 }
 export default magicwords

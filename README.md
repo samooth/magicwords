@@ -132,6 +132,13 @@ const {
   deriveBrc75MasterKey,
   deriveBrc208AccountKey,
   generateBrc157Mnemonic,
+  deriveBrc42PublicKey,
+  deriveBrc42PrivateKey,
+  brc43Invoice,
+  toBrc140Shares,
+  fromBrc140Shares,
+  deriveBrc157BackupShares,
+  recoverBrc157MnemonicFromShares,
 } = require('magicwords')
 
 const words = 'legal winner thank year wave sausage worth useful legal winner thank yellow'
@@ -151,6 +158,18 @@ const legacy = deriveBrc75MasterKey(words)
 
 // BRC-208: account n = BRC-157 profile n for entropy vaults
 const account2 = deriveBrc208AccountKey({ words, derivation: 'profile', index: 2 })
+
+// BRC-208: legacy/root-key vaults use BRC-42 self-child accounts
+const legacyAccount2 = deriveBrc208AccountKey({
+  rootPrivateKey: legacy.privateKey,
+  derivation: 'self-child',
+  index: 2, // invoice 2-account-account-2; index 0 is the root key
+})
+
+// BRC-42 directly + BRC-43 invoice number
+const invoice = brc43Invoice(2, 'account', 'account-1') // '2-account-account-1'
+const childPub = deriveBrc42PublicKey({ senderPrivateKey, recipientPublicKey, invoiceNumber: invoice })
+const childPriv = deriveBrc42PrivateKey({ senderPublicKey, recipientPrivateKey, invoiceNumber: invoice })
 ```
 
 Result shape:
@@ -159,14 +178,15 @@ Result shape:
 {
   privateKey: Buffer,   // 32 bytes
   publicKey: Buffer,    // 33 bytes compressed
-  path: "m/0'/0'",      // null for BRC-75
+  path: "m/0'/0'",      // null for BRC-75 and BRC-208 self-child
   standard: 'brc157' | 'brc75' | 'brc208',
-  entropy: Buffer,
-  entropyLength: 16 | 20 | 24 | 28 | 32,
-  wordCount,
-  lang,
-  entropyKey?,          // BRC-157: 32-byte scalar for BRC-140/backup use
-  derivation?           // BRC-208: 'profile'
+  entropy?,               // BIP39 entropy bytes (not for BRC-208 self-child)
+  entropyLength?,         // 16 | 20 | 24 | 28 | 32
+  wordCount?,
+  lang?,
+  entropyKey?,            // BRC-157: 32-byte scalar for BRC-140/backup use
+  derivation?,            // BRC-208: 'profile' | 'self-child'
+  invoiceNumber?          // BRC-208 self-child
 }
 ```
 
@@ -179,7 +199,42 @@ Result shape:
   original length so they can be re-encoded exactly.
 - `generateBrc157Mnemonic()` returns a fresh 24-word / 32-byte wallet:
   `{ words, entropy, entropyLength: 32, wordCount: 24 }`.
-- BRC-208 `self-child` (BRC-42) is not implemented yet; it throws explicitly.
+- BRC-208 `profile` uses BRC-157 profiles; `self-child` uses BRC-42/43
+  (`2-account-account-n`, counterparty `self`). Account 0 is always the root key.
+
+## BRC-140 threshold backup shares
+
+```js
+// split a 32-byte key into `threshold`-of-`totalShares`
+const shares = toBrc140Shares(privateKey, 2, 3) // string[]; any 2 recover
+const { privateKey: recovered, integrity } = fromBrc140Shares(shares.slice(0, 2))
+```
+
+`toBrc140Shares(privateKey, threshold, totalShares)` validates `2 <= threshold
+<= totalShares`; `privateKey` is a 32-byte scalar in `[1, n-1]`. Shares are
+`x.y.threshold.integrity` (Base58 coordinates + `x`.`y` pair, base-10 threshold,
+8-hex HASH160 tag). `fromBrc140Shares` requires a quorum, rejects duplicate
+coordinates and mismatched thresholds/tags, and verifies reconstruction.
+
+**BRC-157 integration** — the backed-up subject is the entropy key, not the root
+key. Record the original length to restore 12–21 word imports exactly:
+
+```js
+const backup = deriveBrc157BackupShares(words, { threshold: 2, totalShares: 3 })
+// backup.shares, backup.entropyLength, backup.wordCount, backup.lang
+
+const restored = recoverBrc157MnemonicFromShares(backup.shares.slice(0, 2), {
+  entropyLength: backup.entropyLength, // or wordCount: backup.wordCount
+  lang: backup.lang,
+})
+// restored.words === words
+// deriveBrc157RootKey(restored.words).privateKey === original root key
+```
+
+BRC-140 is storage/reconstruction, not threshold signing. **Wallet-level
+BRC-208 work is not in `magicwords`:** account discovery scanning a
+messagebox/history, local naming, reserved-request refusal, and
+`self-child`-vs-`profile` restore probing. Use a wallet SDK for those.
 
 ## Languages
 

@@ -12,6 +12,8 @@ const { Bip39Dict } = require('./dictionaries')
 const { splitWords, normBip39 } = require('./normalize')
 const { detectBip39Lang, UNDETECTED } = require('./detect')
 const { langNames } = require('./languages')
+const { deriveBrc208SelfChild } = require('./brc42')
+const { toBrc140Shares, fromBrc140Shares } = require('./brc140')
 
 const BIP39_WORD_COUNTS = new Set([12, 15, 18, 21, 24])
 const ENTROPY_LENGTHS = new Set([16, 20, 24, 28, 32])
@@ -250,18 +252,28 @@ function deriveBrc75MasterKey(words, opts = {}) {
 	}
 }
 
-// BRC-208 account root. Phase 1 supports the `profile` derivation used by
-// BRC-157 vaults: account n is m/0'/n'. The `self-child` derivation for
-// BRC-75/root-key vaults requires BRC-42 and is intentionally not implemented
-// here yet.
+// BRC-208 account root.
+// - `profile`: BRC-157 vaults (account n is m/0'/n').
+// - `self-child`: BRC-75/root-key vaults (account 0 is the root key; n >= 1 is
+//   the BRC-42 child under invoice `2-account-account-n`, counterparty self).
 function deriveBrc208AccountKey(input = {}, opts = {}) {
-	const { words, derivation = 'profile', index = 0 } = input || {}
-	if (derivation !== 'profile') {
-		throw new Error('BRC-208 self-child derivation (BRC-42) is not implemented')
+	const { words, rootPrivateKey, index = 0 } = input || {}
+	const derivation = input.derivation || (words ? 'profile' : rootPrivateKey ? 'self-child' : 'profile')
+
+	if (derivation === 'profile') {
+		if (!words) throw new Error('words are required for the profile derivation')
+		const key = deriveBrc157ProfileKey(words, index, opts)
+		return { ...key, standard: 'brc208', derivation: 'profile' }
 	}
-	if (!words) throw new Error('words are required for the profile derivation')
-	const key = deriveBrc157ProfileKey(words, index, opts)
-	return { ...key, standard: 'brc208', derivation: 'profile' }
+
+	if (derivation === 'self-child') {
+		if (!(rootPrivateKey instanceof Uint8Array)) {
+			throw new Error('rootPrivateKey is required for the self-child derivation')
+		}
+		return deriveBrc208SelfChild(rootPrivateKey, index)
+	}
+
+	throw new Error('derivation must be "profile" or "self-child"')
 }
 
 // Generate a new BRC-157 wallet mnemonic (24 words, 32 bytes of entropy).
@@ -287,6 +299,76 @@ function generateBrc157Mnemonic(opts = {}) {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// BRC-140 threshold backup shares
+// ---------------------------------------------------------------------------
+
+const WORD_COUNT_TO_ENTROPY_LENGTH = { 12: 16, 15: 20, 18: 24, 21: 28, 24: 32 }
+
+function roundUpToMultipleOf4(value) {
+	return Math.ceil(value / 4) * 4
+}
+
+// BRC-157: the backup subject is the entropy key, not the root key.
+// Split it into `threshold`-of-`totalShares` BRC-140 backup shares.
+// Record `entropyLength` / `wordCount` so the exact original mnemonic can be
+// restored (imported 12–21 word phrases are shorter than 32 bytes).
+function deriveBrc157BackupShares(words, opts = {}) {
+	opts = opts || {}
+	const { threshold = 2, totalShares = 3, ...decodeOpts } = opts
+	const info = decodeBip39(words, decodeOpts)
+	const entropyKey = entropyToBrc157Key(info.entropy)
+	const shares = toBrc140Shares(entropyKey, threshold, totalShares)
+	return {
+		shares,
+		entropyLength: info.entropy.length,
+		wordCount: info.wordCount,
+		lang: info.lang,
+	}
+}
+
+function resolveEntropyLength(key, opts = {}) {
+	if (opts.entropyLength !== undefined) {
+		const length = opts.entropyLength
+		if (!ENTROPY_LENGTHS.has(length)) throw new Error('invalid entropyLength')
+		return length
+	}
+	if (opts.wordCount !== undefined) {
+		const length = WORD_COUNT_TO_ENTROPY_LENGTH[opts.wordCount]
+		if (length === undefined) throw new Error('invalid wordCount')
+		return length
+	}
+
+	// BRC-157 fallback heuristic if the length was not recorded. Not perfect
+	// when the real entropy itself begins with leading zeros.
+	let leadingZeros = 0
+	while (leadingZeros < key.length && key[leadingZeros] === 0) leadingZeros++
+	const length = Math.min(32, Math.max(16, roundUpToMultipleOf4(32 - leadingZeros)))
+	if (!ENTROPY_LENGTHS.has(length)) throw new Error('could not determine entropy length')
+	return length
+}
+
+// Recover a BRC-157 mnemonic from a quorum of BRC-140 backup shares.
+// Returns { words, entropy, entropyLength, wordCount, lang }.
+// Pass `entropyLength` or `wordCount` from `deriveBrc157BackupShares` for
+// exact restoration; otherwise BRC-157's fallback heuristic is used.
+function recoverBrc157MnemonicFromShares(shares, opts = {}) {
+	opts = opts || {}
+	const recovered = fromBrc140Shares(shares).privateKey
+	const entropyLength = resolveEntropyLength(recovered, opts)
+	const entropy = recovered.subarray(32 - entropyLength)
+	const list = encodeWordlist({ lang: opts.lang || 'en' })
+	const words = entropyToMnemonic(entropy, { wordlist: list })
+	const info = decodeBip39(words, { lang: opts.lang || 'en' })
+	return {
+		words,
+		entropy,
+		entropyLength,
+		wordCount: info.wordCount,
+		lang: info.lang,
+	}
+}
+
 module.exports = {
 	mnemonicToEntropy,
 	entropyToMnemonic,
@@ -296,4 +378,10 @@ module.exports = {
 	deriveBrc75MasterKey,
 	deriveBrc208AccountKey,
 	generateBrc157Mnemonic,
+
+	// BRC-140 threshold backup
+	toBrc140Shares,
+	fromBrc140Shares,
+	deriveBrc157BackupShares,
+	recoverBrc157MnemonicFromShares,
 }

@@ -153,7 +153,7 @@ test('BIP39 word count is enforced', () => {
 		const words = new mw.Bip39().fromRandom(bits).toString()
 		assert.equal(words.split(' ').length, (bits / 32) * 3, `${bits} bits: word count`)
 		assert.equal(mw.isBip39Valid(words), true, `${bits} bits: valid`)
-		assert.equal(mw.importMnemonic({ words }).format, 'BIP39', `${bits} bits: import`)
+		assert.equal(mw.importMnemonic({ words, lang: 'en' }).format, 'BIP39', `${bits} bits: import`)
 	}
 })
 

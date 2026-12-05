@@ -24,6 +24,13 @@ export const {
 	deriveBrc75MasterKey,
 	deriveBrc208AccountKey,
 	generateBrc157Mnemonic,
+	deriveBrc42PublicKey,
+	deriveBrc42PrivateKey,
+	brc43Invoice,
+	toBrc140Shares,
+	fromBrc140Shares,
+	deriveBrc157BackupShares,
+	recoverBrc157MnemonicFromShares,
 } = mw
 
 export default mw

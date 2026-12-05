@@ -20,7 +20,13 @@ const {
 	deriveBrc75MasterKey,
 	deriveBrc208AccountKey,
 	generateBrc157Mnemonic,
+	toBrc140Shares,
+	fromBrc140Shares,
+	deriveBrc157BackupShares,
+	recoverBrc157MnemonicFromShares,
 } = require('./brc')
+const { deriveBrc42PublicKey, deriveBrc42PrivateKey } = require('./brc42')
+const { brc43Invoice } = require('./brc43')
 
 module.exports = {
 	// BSV primitives (re-exported, as in the original API)
@@ -56,4 +62,15 @@ module.exports = {
 	deriveBrc157ProfileKey,
 	deriveBrc75MasterKey,
 	deriveBrc208AccountKey,
+
+	// BRC-42 / BRC-43
+	deriveBrc42PublicKey,
+	deriveBrc42PrivateKey,
+	brc43Invoice,
+
+	// BRC-140 threshold backup
+	toBrc140Shares,
+	fromBrc140Shares,
+	deriveBrc157BackupShares,
+	recoverBrc157MnemonicFromShares,
 }
