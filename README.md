@@ -1,6 +1,6 @@
 # magicwords
 
-**Validate, detect language/format, and derive seeds from BIP39 & Electrum mnemonics.**
+**Validate, detect language/format, derive BIP39/Electrum seeds, and derive BSV keys per BRC-157/75/208, BRC-42/43 and BRC-140.**
 
 Works in Node.js (CommonJS and ESM) and browsers (UMD bundle). No network access needed.
 
@@ -54,7 +54,7 @@ const electrumPhrase = generateElectrumMnemonic({ wordlist: ElectrumDict.pt })
 - `lang` *(string, default `'auto'`)* — `'auto'` detects the BIP39 wordlist; or try one first (`'en'`, `'es'`, `'jp'`, `'fr'`, `'cz'`, `'it'`, `'kr'`, `'cns'`, `'cnt'`, `'pt'`, ...). Falls back to auto-detection.
 
 `opts`:
-- `skipCheck` *(boolean, default `false`)* — derive a BIP39 seed without checksum validation.
+- `skipCheck` *(boolean, default `false`)* — derive a BIP39 seed without checksum validation. Standard BIP39 word counts (12/15/18/21/24) are still enforced.
 - `debug` *(boolean, default `false`)* — log detection/validation diagnostics.
 - `prefix` *(string)* — only accept this Electrum seed-version prefix. Default: try `'01'`, `'100'`, `'101'`, `'102'`. Custom Electrum prefixes are supported by passing them explicitly.
 
@@ -73,7 +73,8 @@ Returns:
 ```
 
 Ordering (matches the original library): an explicit `lang` that yields a valid
-BIP39 checksum wins (with `skipCheck`, an explicit `lang` is trusted as-is);
+BIP39 checksum wins (with `skipCheck`, an explicit `lang` is trusted as-is for
+standard-length mnemonics);
 otherwise a valid Electrum v2 seed-version **whose words all belong to a shipped
 Electrum list** is imported as `electrum`; otherwise a mnemonic with a fully valid
 BIP39 checksum is imported as `BIP39` (all shipped BIP39 lists are tried, not just
@@ -89,7 +90,7 @@ BIP39 validation also enforces the spec's word counts (12, 15, 18, 21 or 24 word
 
 Low-level BIP39 seed derivation → 64-byte `Buffer`.
 `dictionary` defaults to English (`Bip39Dict.en`). `opts.skipCheck` skips checksum validation
-(otherwise an invalid checksum throws).
+and word-count enforcement (otherwise an invalid mnemonic throws).
 
 ```js
 loadBip39({ words, passphrase: '', dictionary: Bip39Dict.en }).toString('hex')
@@ -198,7 +199,7 @@ Result shape:
 - Imported 12–21 word mnemonics are accepted; `entropyLength` records their
   original length so they can be re-encoded exactly.
 - `generateBrc157Mnemonic()` returns a fresh 24-word / 32-byte wallet:
-  `{ words, entropy, entropyLength: 32, wordCount: 24 }`.
+  `{ words, entropy, entropyLength: 32, wordCount: 24, lang?, langName? }`.
 - BRC-208 `profile` uses BRC-157 profiles; `self-child` uses BRC-42/43
   (`2-account-account-n`, counterparty `self`). Account 0 is always the root key.
 
@@ -211,9 +212,9 @@ const { privateKey: recovered, integrity } = fromBrc140Shares(shares.slice(0, 2)
 ```
 
 `toBrc140Shares(privateKey, threshold, totalShares)` validates `2 <= threshold
-<= totalShares`; `privateKey` is a 32-byte scalar in `[1, n-1]`. Shares are
-`x.y.threshold.integrity` (Base58 coordinates + `x`.`y` pair, base-10 threshold,
-8-hex HASH160 tag). `fromBrc140Shares` requires a quorum, rejects duplicate
+<= totalShares <= 255`; `privateKey` is a 32-byte scalar in `[1, n-1]`. Shares are
+`x.y.threshold.integrity`: canonical Base58 x/y coordinates, base-10 threshold,
+and an 8-hex HASH160 tag. `fromBrc140Shares` requires a quorum, rejects duplicate
 coordinates and mismatched thresholds/tags, and verifies reconstruction.
 
 **BRC-157 integration** — the backed-up subject is the entropy key, not the root
@@ -228,7 +229,7 @@ const restored = recoverBrc157MnemonicFromShares(backup.shares.slice(0, 2), {
   lang: backup.lang,
 })
 // restored.words === words
-// deriveBrc157RootKey(restored.words).privateKey === original root key
+// deriveBrc157RootKey(restored.words).privateKey.equals(deriveBrc157RootKey(words).privateKey)
 ```
 
 BRC-140 is storage/reconstruction, not threshold signing. **Wallet-level
@@ -269,7 +270,7 @@ Detection returns `'undetected'` when no list matches.
 </script>
 ```
 
-A self-contained interactive demo lives at [`test/test.html`](test/test.html) (`npm run build`, then open it).
+A self-contained interactive demo lives at `test/test.html` in the source repository (`npm run build`, then open it).
 
 ## Re-exports
 
@@ -280,7 +281,7 @@ A self-contained interactive demo lives at [`test/test.html`](test/test.html) (`
 
 ```bash
 npm install
-npm test     # node:test suite incl. official BIP39 test vectors
+npm test     # node:test suite incl. official BIP39 / BRC-42 / BRC-140 / BRC-208 vectors
 npm run build # webpack → dist/ (browser UMD + Node CJS + ESM)
 ```
 
