@@ -1,6 +1,6 @@
 {
   "name": "magicwords",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Validate, detect language/format, and derive seeds from BIP39/Electrum mnemonics",
   "author": "Tomás Díaz <tomas@bsv.direct>",
   "main": "dist/magicwords.cjs.js",

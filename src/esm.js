@@ -16,6 +16,14 @@ export const {
 	loadBip39,
 	isBip39Valid,
 	generateElectrumMnemonic,
+	mnemonicToEntropy,
+	entropyToMnemonic,
+	entropyToBrc157Key,
+	deriveBrc157RootKey,
+	deriveBrc157ProfileKey,
+	deriveBrc75MasterKey,
+	deriveBrc208AccountKey,
+	generateBrc157Mnemonic,
 } = mw
 
 export default mw

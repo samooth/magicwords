@@ -117,6 +117,70 @@ Options: `wordlist` (default `ElectrumDict.en`), `prefix` (default
 `electrum.PREFIXES.standard` / `'01'`), `wordCount` (default `12`), `maxTries`
 (default `100000`). Invalid options throw.
 
+## BIP39 entropy and BSV key derivation
+
+These helpers are **BIP39-only** (Electrum phrases are rejected) and do not
+change the existing mnemonic/seed API.
+
+```js
+const {
+  mnemonicToEntropy,
+  entropyToMnemonic,
+  entropyToBrc157Key,
+  deriveBrc157RootKey,
+  deriveBrc157ProfileKey,
+  deriveBrc75MasterKey,
+  deriveBrc208AccountKey,
+  generateBrc157Mnemonic,
+} = require('magicwords')
+
+const words = 'legal winner thank year wave sausage worth useful legal winner thank yellow'
+
+// exact BIP39 entropy (16 bytes here; 32 for a 24-word wallet)
+const { entropy, length, lang } = mnemonicToEntropy(words)
+entropyToMnemonic(entropy) // exact same sentence
+entropyToBrc157Key(entropy) // 32-byte, left-padded, valid secp256k1 scalar
+
+// BRC-157: root key m/0'/0' and profiles m/0'/i'
+const root = deriveBrc157RootKey(words)
+const profile2 = deriveBrc157ProfileKey(words, 2)
+// root.privateKey, root.publicKey, root.path, root.entropy, root.entropyLength
+
+// BRC-75 (legacy): SHA-256 of the BIP39 seed
+const legacy = deriveBrc75MasterKey(words)
+
+// BRC-208: account n = BRC-157 profile n for entropy vaults
+const account2 = deriveBrc208AccountKey({ words, derivation: 'profile', index: 2 })
+```
+
+Result shape:
+
+```js
+{
+  privateKey: Buffer,   // 32 bytes
+  publicKey: Buffer,    // 33 bytes compressed
+  path: "m/0'/0'",      // null for BRC-75
+  standard: 'brc157' | 'brc75' | 'brc208',
+  entropy: Buffer,
+  entropyLength: 16 | 20 | 24 | 28 | 32,
+  wordCount,
+  lang,
+  entropyKey?,          // BRC-157: 32-byte scalar for BRC-140/backup use
+  derivation?           // BRC-208: 'profile'
+}
+```
+
+- `deriveBrc157RootKey()` uses the empty BIP39 passphrase by default. Pass
+  `{ passphrase }` only if you understand it is a third secret that neither
+  mnemonic nor shares can recover.
+- BRC-157 rejects zero entropy even when the BIP39 sentence is valid, and
+  rejects 32-byte values outside `[1, n-1]`.
+- Imported 12–21 word mnemonics are accepted; `entropyLength` records their
+  original length so they can be re-encoded exactly.
+- `generateBrc157Mnemonic()` returns a fresh 24-word / 32-byte wallet:
+  `{ words, entropy, entropyLength: 32, wordCount: 24 }`.
+- BRC-208 `self-child` (BRC-42) is not implemented yet; it throws explicitly.
+
 ## Languages
 
 ```js
