@@ -1,6 +1,6 @@
 {
   "name": "magicwords",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Validate, detect language/format, and derive seeds from BIP39/Electrum mnemonics",
   "author": "Tomás Díaz <tomas@bsv.direct>",
   "main": "dist/magicwords.cjs.js",
@@ -23,7 +23,8 @@
     "test:watch": "node --test --watch test/*.test.js",
     "clean": "rm -rf dist",
     "build": "npm run clean && webpack",
-    "prepublishOnly": "npm test && npm run build"
+    "prepublishOnly": "npm test && npm run build && npm run check:no-runtime-deps",
+    "check:no-runtime-deps": "node -e \"const p=require('./package.json'); if(Object.keys(p.dependencies||{}).length){console.error('runtime dependencies found');process.exit(1)}\""
   },
   "files": [
     "README.md",
@@ -44,7 +45,6 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@samooth/electrum-mnemonic": "file:vendor/samooth-electrum-mnemonic-2.0.1.tgz",
     "bsv2": "^2.1.2",
     "buffer": "^6.0.3",
     "crypto-browserify": "^3.12.0",

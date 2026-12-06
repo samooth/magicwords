@@ -5,7 +5,7 @@ const webpack = require('webpack')
 
 const pkg = require('./package.json')
 
-// Shared browser-ish fallbacks for Node built-ins used by bsv2 / @samooth.
+// Shared browser-ish fallbacks for Node built-ins used by bsv2.
 const webFallbacks = {
 	buffer: require.resolve('buffer/'),
 	crypto: require.resolve('crypto-browserify'),

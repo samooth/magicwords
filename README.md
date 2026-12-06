@@ -275,7 +275,7 @@ A self-contained interactive demo lives at `test/test.html` in the source reposi
 ## Re-exports
 
 `Bip39`, `Bip32` (from [`bsv2`](https://www.npmjs.com/package/bsv2)) and
-`electrum` (`@samooth/electrum-mnemonic`, vendored and bundled into `dist/`) are re-exported.
+`electrum` (local Electrum v2 implementation, no external dependency) are re-exported.
 
 ## Development
 

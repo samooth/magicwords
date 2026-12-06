@@ -15,7 +15,7 @@ export const Bip39: any
 /** Re-exported BSV primitives (bundled from bsv2). */
 export const Bip32: any
 
-/** @samooth/electrum-mnemonic-compatible namespace (bundled). */
+/** Electrum v2 namespace (local implementation, @samooth/electrum-mnemonic-compatible). */
 export interface ElectrumNamespace {
 	PREFIXES: {
 		standard: string
@@ -29,6 +29,8 @@ export interface ElectrumNamespace {
 		strength?: number
 		wordlist?: string[]
 		rng?: (size: number) => Uint8Array
+		/** Custom retry bound for the local implementation. */
+		maxTries?: number
 	}): string
 	validateMnemonic(mnemonic: string, prefix?: string): boolean
 	mnemonicToSeedSync(
@@ -39,6 +41,8 @@ export interface ElectrumNamespace {
 		mnemonic: string,
 		opts?: { passphrase?: string; prefix?: string; skipCheck?: boolean },
 	): Promise<Seed>
+	/** Electrum normalization (NFKD, lowercase, accent/dakuten removal, whitespace, CJK-space rules). */
+	normalizeText(text: string): string
 }
 export const electrum: ElectrumNamespace
 

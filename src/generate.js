@@ -1,7 +1,7 @@
 'use strict'
 
 const crypto = require('crypto')
-const mn = require('@samooth/electrum-mnemonic')
+const mn = require('./electrum')
 
 const { ElectrumDict } = require('./dictionaries')
 const { splitWords } = require('./normalize')

@@ -2,7 +2,7 @@
 
 const crypto = require('crypto')
 const { Bip39 } = require('bsv2')
-const mn = require('@samooth/electrum-mnemonic')
+const mn = require('./electrum')
 
 const { splitWords, normBip39, normElectrum } = require('./normalize')
 const { Bip39Dict, ElectrumDict, electrumIndex } = require('./dictionaries')

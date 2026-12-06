@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:no-runtime-deps
+
+  standalone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm pack
+      - name: Install packed tarball in a clean directory
+        run: |
+          tmp="$RUNNER_TEMP/magicwords-consumer"
+          mkdir -p "$tmp"
+          npm init -y --prefix "$tmp"
+          npm install --prefix "$tmp" "$GITHUB_WORKSPACE"/magicwords-*.tgz
+          node -e "
+            const mw = require('$tmp/node_modules/magicwords')
+            const pkg = require('$tmp/node_modules/magicwords/package.json')
+            if (Object.keys(pkg.dependencies || {}).length) throw new Error('runtime dependencies found')
+            const phrase = mw.generateElectrumMnemonic({ wordlist: mw.ElectrumDict.pt })
+            const r = mw.importMnemonic({ words: phrase })
+            if (r.format !== 'electrum' || !r.seed || r.seed.length !== 64) throw new Error('Electrum smoke test failed')
+            const key = Buffer.alloc(32, 1)
+            const shares = mw.toBrc140Shares(key, 2, 3)
+            if (!mw.fromBrc140Shares(shares.slice(0, 2)).privateKey.equals(key)) throw new Error('BRC-140 smoke test failed')
+          "

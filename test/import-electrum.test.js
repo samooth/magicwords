@@ -4,7 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 
 const mw = require('../src/index')
-const mn = require('@samooth/electrum-mnemonic')
+const mn = mw.electrum
 const { normElectrum } = require('../src/normalize')
 
 const ELECTRUM_EXAMPLES = {

@@ -1,9 +1,6 @@
 'use strict'
 
 // Combining diacritical marks (Unicode category Mn) left over after NFKD.
-// NOTE: kept separate because BIP39 matching must NOT strip these
-// (e.g. Japanese has distinct words `so` and `zo` = `so` + dakuten).
-const COMBINING_MARKS = /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/g
 
 // Zero-width / BOM characters that can sneak into pasted mnemonics.
 const ZERO_WIDTH = /[\u200b-\u200d\ufeff]/g
@@ -24,7 +21,7 @@ function normElectrum(word) {
 	return String(word)
 		.normalize('NFKD')
 		.toLowerCase()
-		.replace(COMBINING_MARKS, '')
+		.replace(/\p{Mn}/gu, '')
 }
 
 // Split a mnemonic string into words. Handles NFKD, extra whitespace,

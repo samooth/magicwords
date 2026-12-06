@@ -4,7 +4,7 @@
 // BIP39 & Electrum mnemonics.
 
 const { Bip39, Bip32 } = require('bsv2')
-const mn = require('@samooth/electrum-mnemonic')
+const mn = require('./electrum')
 
 const { langNames } = require('./languages')
 const { Bip39Dict, ElectrumDict, allLangs } = require('./dictionaries')

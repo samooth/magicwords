@@ -1,7 +1,6 @@
 'use strict'
 
 const { Bip39 } = require('bsv2')
-const mn = require('@samooth/electrum-mnemonic')
 const { normBip39, normElectrum } = require('./normalize')
 
 // ---------------------------------------------------------------------------
@@ -53,20 +52,19 @@ const Bip39Dict = {
 // Electrum dictionaries  (keys: en, es, cn, jp, pt, olden, nl, ru, de, epo, ...)
 // ---------------------------------------------------------------------------
 
-// Copy so we never mutate @samooth/electrum-mnemonic's internal tables.
-const electrumBase = { ...mn.words() }
-
+// Local Electrum wordlists (no external @samooth/electrum-mnemonic dependency).
 const ElectrumDict = {
-	...Object.fromEntries(Object.entries(electrumBase).map(([k, v]) => [k, makeWordlist(v)])),
-	// repo-provided overrides / additions
+	en: makeWordlist(require('./wordlists/electrum_en.json')),
+	es: makeWordlist(require('./wordlists/electrum_es.json')),
+	cn: makeWordlist(require('./wordlists/electrum_cn.json')),
+	jp: makeWordlist(require('./wordlists/electrum_jp.json')),
+	pt: makeWordlist(require('./wordlists/electrum_pt.json')),
+	// repo-provided additions
 	olden: makeWordlist(require('./wordlists/oldenglish.json')),
 	nl: makeWordlist(require('./wordlists/dutch.json')),
 	ru: makeWordlist(require('./wordlists/russian.json')),
 	de: makeWordlist(require('./wordlists/german.json')),
-	es: makeWordlist(require('./wordlists/electrum_es.json')),
-	en: makeWordlist(require('./wordlists/electrum_en.json')),
 	epo: makeWordlist(require('./wordlists/electrum_esperanto.json')),
-	pt: makeWordlist(require('./wordlists/electrum_pt.json')),
 }
 
 // Pre-computed normalized indexes for fast, accent/case-insensitive matching.

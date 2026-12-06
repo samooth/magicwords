@@ -4,7 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 
 const mw = require('../src/index')
-const mn = require('@samooth/electrum-mnemonic')
+const mn = mw.electrum
 
 test('generateElectrumMnemonic: clean, valid, word-count, list membership, round-trip', () => {
 	for (const key of Object.keys(mw.ElectrumDict)) {
