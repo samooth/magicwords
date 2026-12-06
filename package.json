@@ -1,7 +1,7 @@
 {
   "name": "magicwords",
-  "version": "0.5.1",
-  "description": "Validate, detect language/format, and derive seeds from BIP39/Electrum mnemonics",
+  "version": "0.5.2",
+  "description": "Validate BIP39/Electrum mnemonics, derive seeds, and derive BSV keys per BRC-157/75/208, BRC-42/43 and BRC-140",
   "author": "Tomás Díaz <tomas@bsv.direct>",
   "main": "dist/magicwords.cjs.js",
   "module": "dist/magicwords.module.mjs",
@@ -11,6 +11,7 @@
   "exports": {
     ".": {
       "types": "./index.d.ts",
+      "browser": "./dist/magicwords.bundle.js",
       "require": "./dist/magicwords.cjs.js",
       "import": "./dist/magicwords.module.mjs",
       "default": "./dist/magicwords.cjs.js"
@@ -23,29 +24,25 @@
     "test:watch": "node --test --watch test/*.test.js",
     "clean": "rm -rf dist",
     "build": "npm run clean && webpack",
-    "prepublishOnly": "npm test && npm run build && npm run check:no-runtime-deps && npm run check:types",
+    "prepublishOnly": "npm test && npm run build && npm run check:no-runtime-deps && npm run check:types && npm run check:package",
     "check:no-runtime-deps": "node -e \"const p=require('./package.json'); if(Object.keys(p.dependencies||{}).length){console.error('runtime dependencies found');process.exit(1)}\"",
-    "check:types": "tsc --noEmit --strict --skipLibCheck --moduleResolution node16 --module node16 --target es2022 index.d.ts"
+    "check:types": "tsc -p tsconfig.types.json",
+    "check:package": "node scripts/check-package.cjs"
   },
   "files": [
     "README.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
     "index.d.ts",
     "dist/**",
     "LICENSE"
-  ],
-  "keywords": [
-    "bip39",
-    "electrum",
-    "mnemonic",
-    "seed",
-    "bsv",
-    "bitcoin"
   ],
   "license": "ISC",
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
+    "@bsv/sdk": "^4.2.2",
     "bsv2": "^2.1.2",
     "buffer": "^6.0.3",
     "crypto-browserify": "^3.12.0",
@@ -55,5 +52,32 @@
     "util": "^0.12.5",
     "webpack": "^5.99.7",
     "webpack-cli": "^5.1.4"
-  }
+  },
+  "homepage": "https://github.com/samooth/magicwords",
+  "bugs": {
+    "url": "https://github.com/samooth/magicwords/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/samooth/magicwords.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "bip39",
+    "electrum",
+    "mnemonic",
+    "seed",
+    "bsv",
+    "bitcoin",
+    "brc42",
+    "brc140",
+    "brc157",
+    "brc208",
+    "brc75",
+    "brc43"
+  ],
+  "browser": "dist/magicwords.bundle.js"
 }

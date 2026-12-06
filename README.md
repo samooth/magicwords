@@ -282,7 +282,12 @@ A self-contained interactive demo lives at `test/test.html` in the source reposi
 ```bash
 npm install
 npm test     # node:test suite incl. official BIP39 / BRC-42 / BRC-140 / BRC-208 vectors
+npm run check:types
+npm run check:package
 npm run build # webpack → dist/ (browser UMD + Node CJS + ESM)
+
+# release notes and third-party licenses
+# CHANGELOG.md · THIRD_PARTY_NOTICES.md
 ```
 
 ## License
