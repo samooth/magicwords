@@ -2,6 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
 
 const mw = require('../src/index')
 const vectors = require('./fixtures/bip39-vectors.json')
@@ -148,10 +149,13 @@ test('BIP39 word count is enforced', () => {
 	}
 	assert.throws(() => mw.loadBip39({ words: 'abandon abandon abandon' }), /word count/)
 
-	// all spec lengths are accepted
+	// all spec lengths are accepted. Use magicwords' own BIP39 encoder +
+	// node:crypto instead of bsv2 Bip39.fromRandom (whose secure-random
+	// lookup differs inside Node 18's node:test subprocess).
 	for (const bits of [128, 160, 192, 224, 256]) {
-		const words = new mw.Bip39().fromRandom(bits).toString()
-		assert.equal(words.split(' ').length, (bits / 32) * 3, `${bits} bits: word count`)
+		const entropyLength = bits / 8
+		const words = mw.entropyToMnemonic(crypto.randomBytes(entropyLength), { lang: 'en' })
+		assert.equal(words.split(' ').length, entropyLength * 3 / 4, `${bits} bits: word count`)
 		assert.equal(mw.isBip39Valid(words), true, `${bits} bits: valid`)
 		assert.equal(mw.importMnemonic({ words, lang: 'en' }).format, 'BIP39', `${bits} bits: import`)
 	}
