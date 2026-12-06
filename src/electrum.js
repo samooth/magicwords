@@ -153,6 +153,7 @@ function generateMnemonic(opts = {}) {
 	const wordCount = Math.ceil(strength / wordBitLen)
 	const rng = opts.rng || crypto.randomBytes
 	const maxTries = opts.maxTries === undefined ? 100000 : opts.maxTries
+	if (!Number.isInteger(maxTries) || maxTries < 1) throw new Error('maxTries must be a positive integer')
 
 	for (let tries = 0; tries < maxTries; tries++) {
 		const out = []

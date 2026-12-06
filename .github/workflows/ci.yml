@@ -21,6 +21,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:no-runtime-deps
+      - run: npm run check:types
 
   standalone:
     runs-on: ubuntu-latest

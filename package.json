@@ -1,6 +1,6 @@
 {
   "name": "magicwords",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Validate, detect language/format, and derive seeds from BIP39/Electrum mnemonics",
   "author": "Tomás Díaz <tomas@bsv.direct>",
   "main": "dist/magicwords.cjs.js",
@@ -23,8 +23,9 @@
     "test:watch": "node --test --watch test/*.test.js",
     "clean": "rm -rf dist",
     "build": "npm run clean && webpack",
-    "prepublishOnly": "npm test && npm run build && npm run check:no-runtime-deps",
-    "check:no-runtime-deps": "node -e \"const p=require('./package.json'); if(Object.keys(p.dependencies||{}).length){console.error('runtime dependencies found');process.exit(1)}\""
+    "prepublishOnly": "npm test && npm run build && npm run check:no-runtime-deps && npm run check:types",
+    "check:no-runtime-deps": "node -e \"const p=require('./package.json'); if(Object.keys(p.dependencies||{}).length){console.error('runtime dependencies found');process.exit(1)}\"",
+    "check:types": "tsc --noEmit --strict --skipLibCheck --moduleResolution node16 --module node16 --target es2022 index.d.ts"
   },
   "files": [
     "README.md",
@@ -50,6 +51,7 @@
     "crypto-browserify": "^3.12.0",
     "process": "^0.11.10",
     "stream-browserify": "^3.0.0",
+    "typescript": "^5.9.3",
     "util": "^0.12.5",
     "webpack": "^5.99.7",
     "webpack-cli": "^5.1.4"
