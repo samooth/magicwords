@@ -20,7 +20,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test --require ./test/setup.cjs test/*.test.js",
     "test:watch": "node --test --watch test/*.test.js",
     "clean": "rm -rf dist",
     "build": "npm run clean && webpack",
